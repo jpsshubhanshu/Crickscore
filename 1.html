@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #064e3b; color: white; text-align: center; margin: 0; padding: 20px; }
+        .total-box { background: #000; color: #ffd700; padding: 20px; font-size: 3.5em; margin: 15px auto; border-radius: 12px; border: 4px solid #10b981; max-width: 600px; }
+        .container { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; }
+        .card { background: #065f46; padding: 20px; border-radius: 15px; border: 1px solid #10b981; margin-bottom: 20px; }
+        .match-card { width: 840px; display: flex; justify-content: space-around; align-items: center; }
+        .player-card { width: 400px; }
+        .score-disp { font-family: 'Courier New', monospace; font-size: 3.5em; color: #00ff00; background: #000; margin: 10px 0; padding: 10px; border-radius: 8px; border: 2px solid #333; }
+        input { width: 80%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: none; }
+        button { padding: 12px; margin: 5px; cursor: pointer; font-weight: bold; border-radius: 8px; border: none; }
+        .conn-btn { background: #facc15; width: 100%; max-width: 400px; font-size: 1.2em; margin-bottom: 20px; }
+        .run-btn { background: #1f2937; color: white; width: 55px; height: 55px; font-size: 1.3em; }
+        .act-btn { background: #10b981; color: white; }
+        .clr-btn { background: #ef4444; color: white; }
+        .reset-all-btn { background: #b91c1c; color: white; padding: 20px; font-size: 1.1em; border: 2px solid #f87171; }
+    </style>
+</head>
+<body>
+    <h1>CRICKET Score Board Designed By Shubhanshu Jain</h1>
+    <button class="conn-btn" onclick="connectBLE()">📡 CONNECT BOARD</button>
+
+    <div class="total-box">TOTAL: <span id="main_total">0</span></div>
+
+    <div class="container">
+        <div class="card match-card">
+            <div>
+                <span>OVERS</span>
+                <div class="score-disp" id="ov_disp">0.0</div>
+                <button class="run-btn" onclick="upOv(-1)">-</button>
+                <button class="run-btn" onclick="upOv(1)">+</button>
+            </div>
+            
+            <div>
+                <button class="reset-all-btn" onclick="resetAll()">RESET ALL</button>
+            </div>
+
+            <div>
+                <span>WICKETS</span>
+                <div class="score-disp" id="wk_disp">00</div>
+                <button class="run-btn" onclick="upWk(-1)">-</button>
+                <button class="run-btn" onclick="upWk(1)">+</button>
+            </div>
+        </div>
+
+        <div class="card player-card">
+            <input type="text" id="p1name" placeholder="Batsman 1 Name">
+            <div class="score-disp" id="p1_scr">0</div>
+            <button class="run-btn" onclick="upRuns(1,0)">0</button>
+            <button class="run-btn" onclick="upRuns(1,1)">1</button>
+            <button class="run-btn" onclick="upRuns(1,2)">2</button><br>
+            <button class="run-btn" onclick="upRuns(1,3)">3</button>
+            <button class="run-btn" onclick="upRuns(1,4)">4</button>
+            <button class="run-btn" onclick="upRuns(1,6)">6</button><br><br>
+            <button class="act-btn" onclick="sendN(1)">UPDATE NAME</button>
+            <button class="clr-btn" onclick="clr(1)">RESET</button>
+        </div>
+
+        <div class="card player-card">
+            <input type="text" id="p2name" placeholder="Batsman 2 Name">
+            <div class="score-disp" id="p2_scr">0</div>
+            <button class="run-btn" onclick="upRuns(2,0)">0</button>
+            <button class="run-btn" onclick="upRuns(2,1)">1</button>
+            <button class="run-btn" onclick="upRuns(2,2)">2</button><br>
+            <button class="run-btn" onclick="upRuns(2,3)">3</button>
+            <button class="run-btn" onclick="upRuns(2,4)">4</button>
+            <button class="run-btn" onclick="upRuns(2,6)">6</button><br><br>
+            <button class="act-btn" onclick="sendN(2)">UPDATE NAME</button>
+            <button class="clr-btn" onclick="clr(2)">RESET</button>
+        </div>
+    </div>
+
+    <script>
+        let s1=0, s2=0, bls=0, wks=0, char;
+        const S_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b", C_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+        async function connectBLE() {
+            try {
+                const device = await navigator.bluetooth.requestDevice({ filters: [{ name: 'Cricket_Scoreboard' }], optionalServices: [S_UUID] });
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(S_UUID);
+                char = await service.getCharacteristic(C_UUID);
+                alert("Connected!");
+            } catch (e) { alert("Failed. Use HTTPS."); }
+        }
+
+        function upRuns(p, v) {
+            if(p===1) s1+=v; else s2+=v;
+            updateUI();
+            send(`S${p}:${p===1?s1:s2}`);
+        }
+
+        function upOv(d) { 
+            bls=Math.max(0, bls+d); 
+            let disp=Math.floor(bls/6)+"."+(bls%6);
+            document.getElementById('ov_disp').innerText=disp; 
+            send(`O:${disp}`); 
+        }
+
+        function upWk(d) { 
+            wks=Math.max(0, Math.min(10, wks+d)); 
+            let disp=wks.toString().padStart(2,'0');
+            document.getElementById('wk_disp').innerText=disp; 
+            send(`W:${disp}`); 
+        }
+
+        function sendN(p) { send(`N${p}:${document.getElementById('p'+p+'name').value}`); }
+
+        function clr(p) { if(p===1) s1=0; else s2=0; updateUI(); send(`S${p}:0`); }
+
+        function updateUI() {
+            document.getElementById('p1_scr').innerText=s1;
+            document.getElementById('p2_scr').innerText=s2;
+            document.getElementById('main_total').innerText=s1+s2;
+        }
+
+        // RESET EVERYTHING
+        function resetAll() {
+            if(!confirm("Are you sure you want to reset everything?")) return;
+            s1=0; s2=0; bls=0; wks=0;
+            document.getElementById('p1name').value = "";
+            document.getElementById('p2name').value = "";
+            updateUI();
+            document.getElementById('ov_disp').innerText="0.0";
+            document.getElementById('wk_disp').innerText="00";
+            send("RESET"); // Sends a signal to ESP32 to clear its variables too
+        }
+
+        async function send(s) { if(char) await char.writeValue(new TextEncoder().encode(s)); }
+    </script>
+</body>
+</html>
